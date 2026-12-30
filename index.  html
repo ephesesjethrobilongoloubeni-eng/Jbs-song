@@ -1,0 +1,86 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>JB'S SONG</title>
+<meta name="claude:search" content="Lecteur de musique personnel en français. On importe des fichiers audio du téléphone, on les écoute et on les range dans des univers en bulles de verre. Fond bleu nuit, reflets violets, bleus et roses.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080A18"><link rel="manifest" href="manifest.json">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit;margin:0}body{font:16px Inter,system-ui,sans-serif;color:#F5F3FF;min-height:100vh;background:radial-gradient(circle at 15% 10%,#2b1c60,transparent 50%),radial-gradient(circle at 90% 60%,#102b5c,transparent 45%),radial-gradient(circle at 30% 95%,#3a1442,transparent 35%),#080A18 fixed}
+main{padding:16px 16px 180px;max-width:520px;margin:auto}h2{font-size:18px;margin:20px 0 10px}p{color:#b9b3d9;margin:8px 0}
+button,.btn{font:inherit;color:inherit;background:#191331;border:1px solid #8B5CF666;border-radius:99px;padding:10px 14px;min-height:44px;cursor:pointer}
+.b{border:0;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;text-align:center;padding:10px;background:radial-gradient(circle at 30% 22%,#ffffffd0,#fff0 18%),radial-gradient(circle at 70% 85%,#F05BCB77,transparent 45%),radial-gradient(circle,#0000 45%,var(--c,#8B5CF6)cc);box-shadow:inset 0 0 24px #36A5FF88,0 12px 28px #0009;animation:f 7s ease-in-out infinite;background-size:cover}
+@keyframes f{50%{translate:0 -6px}}.calm *,.calm .b{animation:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.grid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}.grid .b{width:130px}
+.row{display:flex;gap:6px;align-items:center;padding:6px 0}.row span{flex:1;min-width:0;overflow-wrap:anywhere}.row small{display:block;color:#b9b3d9}
+.bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+footer{position:fixed;bottom:0;left:0;right:0;background:#10132Af2;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}nav{display:flex;overflow-x:auto;gap:4px}nav button{flex:1;font-size:13px;padding:8px}nav .on{background:#8B5CF6}
+#mini{display:flex;gap:8px;align-items:center;padding-bottom:6px}#mini span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input[type=range]{width:100%;accent-color:#8B5CF6}dialog{background:#191331;color:inherit;border:1px solid #8B5CF6;border-radius:20px;width:min(90vw,400px);max-height:80vh;padding:18px}dialog input{font:inherit;width:100%;padding:10px;margin:6px 0}
+</style></head><body>
+<main id="m"></main><footer><div id="mini"></div><nav id="nav"></nav></footer><dialog id="d"></dialog><audio id="a"></audio>
+<script>
+const $=i=>document.getElementById(i),a=$("a"),m=$("m"),d=$("d");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+let db,T=[],U=[],S={recent:[],calm:false},view="Accueil",open=null,Q=[],i=0,shuf=false,rep=0,url;
+const LOGO='<svg viewBox="0 0 100 80" width="76" role="img" aria-label="Monogramme JB"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".4" stop-color="#36A5FF"/><stop offset=".65" stop-color="#e8e6ff"/><stop offset="1" stop-color="#F05BCB"/></linearGradient></defs><path d="M22 12H52V52C52 76 14 76 12 54M52 12H68C90 12 90 40 68 40H52H72C96 40 96 68 72 68H52" fill="none" stroke="url(#g)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const tx=(s,mode,fn)=>new Promise((ok,no)=>{const t=db.transaction(s,mode),r=fn(t.objectStore(s));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)});
+const put=(s,v)=>tx(s,"readwrite",o=>o.put(v)).catch(()=>say("Enregistrement impossible : mémoire pleine ou bloquée."));
+const del=(s,k)=>tx(s,"readwrite",o=>o.delete(k));
+const save=()=>put("s",{id:"s",...S});
+function say(t){d.innerHTML=`<p>${esc(t)}</p><button onclick="d.close()">Fermer</button>`;d.open||d.showModal()}
+function ask(title,fields,ok){d.innerHTML=`<h2>${esc(title)}</h2>${fields.map((f,n)=>`<input id="f${n}" aria-label="${f[0]}" placeholder="${f[0]}" value="${esc(f[1])}">`).join("")}<div class="bar"><button id="no">Annuler</button><button id="yes">Confirmer</button></div>`;d.showModal();$("no").onclick=()=>d.close();$("yes").onclick=()=>{const v=fields.map((f,n)=>$("f"+n).value.trim());d.close();ok(v)}}
+const tags=f=>new Promise(ok=>{if(!window.jsmediatags)return ok({});jsmediatags.read(f,{onSuccess:r=>ok(r.tags),onError:()=>ok({})})});
+async function add(files){let bad=[];for(const f of files){if(!a.canPlayType(f.type||"audio/"+f.name.split(".").pop())){bad.push(f.name);continue}
+const g=await tags(f),p=g.picture;let art="";if(p){let s="";for(const c of p.data)s+=String.fromCharCode(c);art=`data:${p.format};base64,${btoa(s)}`}
+const t={id:Date.now()+Math.random(),title:g.title||f.name.replace(/\.\w+$/,""),artist:g.artist||"Artiste inconnu",album:g.album||"",art,file:f};T.push(t);await put("t",t)}
+render();if(bad.length)say("Format non pris en charge par ce navigateur : "+bad.join(", "))}
+function play(list,n=0){if(!list.length)return say("Aucun morceau à lire.");Q=[...list];i=n;load()}
+function load(){const t=T.find(x=>x.id===Q[i]);if(!t)return;URL.revokeObjectURL(url);url=URL.createObjectURL(t.file);a.src=url;a.play().catch(()=>say("Lecture impossible : appuie sur Lecture, ou réimporte le fichier."));
+S.recent=[t.id,...S.recent.filter(x=>x!==t.id)].slice(0,5);save();
+if("mediaSession"in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album});render()}
+function step(k,auto){if(!Q.length)return;if(auto&&rep===2){a.currentTime=0;return a.play()}if(shuf&&Q.length>1){let n;do n=Math.random()*Q.length|0;while(n===i);i=n}else{if(auto&&rep===0&&i+k>=Q.length)return;i=(i+k+Q.length)%Q.length}load()}
+const toggle=()=>!a.src?play(T.map(t=>t.id)):a.paused?a.play():a.pause();
+a.onended=()=>step(1,true);a.onplay=a.onpause=()=>render();
+a.ontimeupdate=()=>{const r=$("seek");if(r){r.value=a.currentTime/a.duration*100||0;$("time").textContent=fmt(a.currentTime)+" / "+fmt(a.duration)}};
+const fmt=s=>isFinite(s)?(s/60|0)+":"+String(s%60|0).padStart(2,"0"):"0:00";
+if("mediaSession"in navigator)for(const[k,f]of[["play",()=>a.play()],["pause",()=>a.pause()],["nexttrack",()=>step(1)],["previoustrack",()=>step(-1)]])navigator.mediaSession.setActionHandler(k,f);
+const rows=list=>list.map((t,n)=>`<div class="row"><span data-p="${n}">${esc(t.title)}<small>${esc(t.artist)}${t.album?", "+esc(t.album):""}</small></span><button data-fav="${t.id}" aria-label="Favori">${t.fav?"♥":"♡"}</button><button data-more="${t.id}" aria-label="Options">⋮</button></div>`).join("");
+const bubbles=()=>`<div class="grid">${U.map(u=>`<button class="b" style="--c:${u.color}" data-u="${u.id}">${esc(u.name)}<br>${u.ids.length} titre(s)</button>`).join("")}</div>`;
+const empty=t=>`<div class="grid"><div class="b">${LOGO}</div></div><p style="text-align:center">${t}</p>`;
+let shown=[];
+function render(){document.body.className=S.calm?"calm":"";const t=T.find(x=>x.id===Q[i]);let h="";shown=[];
+if(view==="Accueil"){const r=S.recent.map(id=>T.find(x=>x.id===id)).filter(Boolean);shown=r;
+h=`<div class="bar">${LOGO}</div><h1 style="text-align:center">JB'S SONG</h1><p style="text-align:center">Une signature. Un univers. Ta musique.</p><div class="bar"><button data-go="Bibliothèque">Ma bibliothèque</button><button data-go="Explorer">Explorer</button></div>${U.length?"<h2>Mes univers</h2>"+bubbles():empty("Importe ta musique, puis crée ton premier univers.")}${r.length?"<h2>Reprendre l’écoute</h2>"+rows(r):""}`}
+if(view==="Bibliothèque"){shown=T;h=`<h2>Bibliothèque</h2><label class="btn">Importer des fichiers audio<input type="file" id="in" accept="audio/*" multiple hidden></label>${T.length?rows(T):empty("Aucun morceau pour l’instant.")}`}
+if(view==="Favoris"){shown=T.filter(x=>x.fav);h="<h2>Favoris</h2>"+(shown.length?rows(shown):empty("Touche ♡ à côté d’un morceau."))}
+if(view==="Univers"){const u=U.find(x=>x.id===open);if(u){shown=u.ids.map(id=>T.find(x=>x.id===id)).filter(Boolean);h=`<h2>${esc(u.name)}</h2><p>${esc(u.desc)}</p><div class="bar"><button data-act="playu">Lire</button><button data-act="addu">Ajouter</button><button data-act="editu">Modifier</button><button data-act="delu">Supprimer</button></div>${shown.length?rows(shown):empty("Cet univers est vide.")}`}else h=`<h2>Mes univers</h2><div class="bar"><button data-act="newu">Créer un univers</button></div>${bubbles()}`}
+if(view==="Lecteur")h=t?`<div class="grid"><div class="b" style="width:min(75vw,320px);${t.art?`background-image:radial-gradient(circle at 30% 22%,#fff9,#fff0 20%),url(${t.art})`:""}">${t.art?"":LOGO}</div></div><h2>${esc(t.title)}</h2><p>${esc(t.artist)}</p><input type="range" id="seek" aria-label="Progression" value="${a.currentTime/a.duration*100||0}"><p id="time">${fmt(a.currentTime)} / ${fmt(a.duration)}</p><div class="bar"><button data-act="prev">Précédent</button><button data-act="toggle">${a.paused?"Lecture":"Pause"}</button><button data-act="next">Suivant</button><button data-act="shuf">Aléatoire : ${shuf?"oui":"non"}</button><button data-act="rep">Répéter : ${["non","la file","le titre"][rep]}</button><button data-fav="${t.id}">${t.fav?"♥":"♡"} Favori</button></div><h2>File d’attente</h2>${Q.map((id,n)=>{const x=T.find(y=>y.id===id);return`<div class="row"><span data-j="${n}">${n===i?"▶ ":""}${esc(x.title)}</span><button data-up="${n}" aria-label="Monter">↑</button><button data-rm="${n}" aria-label="Retirer">✕</button></div>`}).join("")}<button data-act="clearq">Vider la file</button>`:empty("Choisis un morceau dans ta bibliothèque.");
+if(view==="Explorer")h="<h2>Explorer</h2>"+empty("La recherche en ligne n’est pas encore disponible : aucun fournisseur autorisé n’est configuré.");
+if(view==="Réglages")h=`<h2>Paramètres</h2><div class="bar"><button data-act="calm">Effets visuels réduits : ${S.calm?"oui":"non"}</button><button data-act="wipe">Effacer les données</button></div><p>Tes fichiers restent sur cet appareil et ne sont jamais envoyés. L’application en garde une copie dans le navigateur, qui peut l’effacer : conserve tes originaux. La lecture en arrière-plan dépend d’Android et de l’économie d’énergie.</p>`;
+m.innerHTML=h;
+$("mini").innerHTML=t?`<span data-go="Lecteur">${esc(t.title)}</span><button data-act="toggle">${a.paused?"Lecture":"Pause"}</button><button data-act="next">Suivant</button>`:"";
+$("nav").innerHTML=["Accueil","Bibliothèque","Univers","Favoris","Lecteur","Réglages"].map(v=>`<button class="${v===view?"on":""}" data-go="${v}">${v}</button>`).join("")}
+const COL=["#8B5CF6","#36A5FF","#F05BCB"];
+function uform(u){ask(u?"Modifier l’univers":"Nouvel univers",[["Nom",u?.name||""],["Description",u?.desc||""]],async([name,desc])=>{if(!name)return;u=u||{id:Date.now(),ids:[],color:COL[U.length%3]};Object.assign(u,{name,desc});if(!U.includes(u))U.push(u);await put("u",u);render()})}
+function pick(u){d.innerHTML=`<h2>Ajouter des morceaux</h2>${T.map(t=>`<label class="row"><input type="checkbox" value="${t.id}" ${u.ids.includes(t.id)?"checked":""}><span>${esc(t.title)}</span></label>`).join("")||"<p>Importe d’abord des fichiers.</p>"}<button id="yes">Terminé</button>`;d.showModal();$("yes").onclick=()=>{u.ids=[...d.querySelectorAll(":checked")].map(c=>+c.value);put("u",u);d.close();render()}}
+function more(t){ask("Informations du morceau",[["Titre",t.title],["Artiste",t.artist],["Album",t.album]],([x,y,z])=>{Object.assign(t,{title:x||t.title,artist:y,album:z});put("t",t);render()});
+d.insertAdjacentHTML("beforeend",'<div class="bar"><button id="aq">Ajouter à la file</button><button id="out">Retirer de la bibliothèque</button></div>');
+$("aq").onclick=()=>{Q.push(t.id);d.close();if(!a.src){i=Q.length-1;load()}else render()};
+$("out").onclick=()=>{d.close();ask("Retirer ce titre ? Le fichier du téléphone reste intact.",[],async()=>{const c=Q[i];if(c===t.id){a.pause();a.removeAttribute("src")}T=T.filter(x=>x!==t);Q=Q.filter(x=>x!==t.id);i=Math.max(0,Q.indexOf(c));await del("t",t.id);for(const u of U){u.ids=u.ids.filter(x=>x!==t.id);await put("u",u)}render()})}}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-go],[data-act],[data-p],[data-fav],[data-more],[data-u],[data-j],[data-up],[data-rm]");if(!el)return;const s=el.dataset,u=U.find(x=>x.id===open);
+if(s.go){view=s.go;open=null}
+if(s.u){view="Univers";open=+s.u}
+if(s.p)return play(shown.map(t=>t.id),+s.p);
+if(s.j){i=+s.j;return load()}
+if(s.up>0){const n=+s.up,c=i;[Q[n-1],Q[n]]=[Q[n],Q[n-1]];if(c===n)i--;else if(c===n-1)i++}
+if(s.rm){const n=+s.rm;if(n===i)return say("Ce titre est en cours : passe au suivant avant de le retirer.");Q.splice(n,1);if(n<i)i--}
+if(s.fav){const t=T.find(x=>x.id===+s.fav);t.fav=!t.fav;put("t",t)}
+if(s.more)return more(T.find(x=>x.id===+s.more));
+({toggle,prev:()=>step(-1),next:()=>step(1),shuf:()=>shuf=!shuf,rep:()=>rep=(rep+1)%3,clearq:()=>{a.pause();a.removeAttribute("src");Q=[];i=0},newu:()=>uform(),editu:()=>uform(u),addu:()=>pick(u),playu:()=>play(u.ids),delu:()=>ask("Supprimer cet univers ?",[],async()=>{await del("u",u.id);U=U.filter(x=>x!==u);open=null;render()}),calm:()=>{S.calm=!S.calm;save()},wipe:()=>ask("Effacer toute la bibliothèque et les univers ?",[],()=>{db.close();indexedDB.deleteDatabase("jbs").onsuccess=()=>location.reload()})})[s.act]?.();
+render()});
+document.addEventListener("change",e=>{if(e.target.id==="in")add([...e.target.files])});
+document.addEventListener("input",e=>{if(e.target.id==="seek"&&a.duration)a.currentTime=e.target.value/100*a.duration});
+const req=indexedDB.open("jbs",1);req.onupgradeneeded=()=>["t","u","s"].forEach(n=>req.result.createObjectStore(n,{keyPath:"id"}));
+req.onsuccess=async()=>{db=req.result;const all=s=>tx(s,"readonly",o=>o.getAll());T=await all("t");U=await all("u");Object.assign(S,(await all("s"))[0]);render()};
+req.onerror=()=>say("Le stockage du navigateur est bloqué.");render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
